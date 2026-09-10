@@ -95,6 +95,7 @@ function CuadreWizardContent() {
   const [nuevoPendienteConsignacion, setNuevoPendienteConsignacion] = useState<number | null>(null);
   const [readyToSend, setReadyToSend] = useState(false);
   const [pendienteArrastreActual, setPendienteArrastreActual] = useState(0);
+  const [showConsignacionErrorModal, setShowConsignacionErrorModal] = useState(false);
   const initGuardRef = useRef<string | null>(null);
   const [cuentasConsignacionRegistradas, setCuentasConsignacionRegistradas] = useState<
     CuentaConsignacionRegistrada[]
@@ -574,6 +575,16 @@ function CuadreWizardContent() {
       : totalEfectivoConPendiente
     : totalEfectivoConPendiente;
 
+  const sumaValoresSoportes = consignacionSoportes.reduce(
+    (sum, consignacion) => sum + (Number(consignacion.valor) || 0),
+    0
+  );
+  const coincideConsignacionSoportes =
+    !consignaHoy ||
+    !readyToSend ||
+    consignacionSoportes.length === 0 ||
+    sumaValoresSoportes === valorConsignadoConfirmado;
+
   const persistConsignacionMetadata = async (overrides?: {
     consignaciones?: ConsignacionSoporte[];
     consignaHoy?: boolean;
@@ -736,6 +747,10 @@ function CuadreWizardContent() {
     if (!cuadre?.id) return;
     if (!cuentaConsignacionValida) {
       toast.error('Completa la cuenta correspondiente en cada consignación registrada');
+      return;
+    }
+    if (!coincideConsignacionSoportes) {
+      setShowConsignacionErrorModal(true);
       return;
     }
     setSaving(true);
@@ -1524,10 +1539,43 @@ function CuadreWizardContent() {
                       Usa una tarjeta por cada consignación hecha. Así cada foto queda amarrada a su propia cuenta.
                     </p>
                     {consignacionSoportes.length > 0 && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        Suma informativa registrada por soportes: {formatCOP(consignacionSoportes.reduce((sum, consignacion) => sum + (Number(consignacion.valor) || 0), 0))}
+                      <p className={`text-xs mt-1 font-medium ${
+                        coincideConsignacionSoportes ? 'text-gray-500' : 'text-red-700'
+                      }`}>
+                        Suma registrada por soportes: {formatCOP(sumaValoresSoportes)}
+                        {readyToSend && (
+                          <>
+                            {' '}• Valor confirmado arriba: {formatCOP(valorConsignadoConfirmado)}
+                            {!coincideConsignacionSoportes && (
+                              <> • Diferencia: <strong>{formatCOP(valorConsignadoConfirmado - sumaValoresSoportes)}</strong></>
+                            )}
+                          </>
+                        )}
                       </p>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {!coincideConsignacionSoportes && (
+                <div className="mt-4 p-4 bg-red-50 border-2 border-red-300 rounded-lg">
+                  <div className="flex items-start gap-3">
+                    <div className="flex-shrink-0 mt-0.5">
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-100 text-red-700 font-bold text-sm">!</span>
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-semibold text-red-800 mb-1">
+                        Error al agregar consignación, revisa los valores confirmados
+                      </p>
+                      <p className="text-sm text-red-700 mb-2">
+                        El valor total definido arriba ({formatCOP(valorConsignadoConfirmado)}) debe coincidir <strong>exactamente</strong> con la suma de los valores consignados en cada soporte ({formatCOP(sumaValoresSoportes)}).
+                      </p>
+                      <ul className="text-sm text-red-700 space-y-1 list-disc list-inside">
+                        <li>Si definiste <strong>Consignación Completa</strong>: la suma de los soportes debe ser ${formatCOP(valorConsignadoConfirmado)}</li>
+                        <li>Si definiste <strong>Consignación Parcial</strong>: verifica que la suma de los soportes coincida con el valor parcial que ingresaste</li>
+                        <li>Corrige el valor en el campo <strong>"Valor consignado en esta cuenta"</strong> de cada soporte</li>
+                      </ul>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1614,7 +1662,8 @@ function CuadreWizardContent() {
                   !localCuadre?.nombre_administradora ||
                   !localCuadre?.cedula_administradora ||
                   !cuentaConsignacionValida ||
-                  (consignaHoy && !readyToSend)
+                  (consignaHoy && !readyToSend) ||
+                  !coincideConsignacionSoportes
                 }
                 className={`w-full py-3 font-medium rounded-lg hover:bg-opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 ${
                   consignaHoy ? (hayFotoConsignacion ? 'bg-success text-white' : 'bg-warning text-white') : 'bg-success text-white'
@@ -1816,6 +1865,55 @@ function CuadreWizardContent() {
                 className="px-4 py-2 bg-primary text-white rounded-lg"
               >
                 Confirmar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showConsignacionErrorModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <div className="flex items-center gap-4 mb-5">
+              <div className="flex-shrink-0 w-14 h-14 rounded-full bg-red-100 flex items-center justify-center">
+                <svg className="w-7 h-7 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">Error al agregar consignación</h3>
+                <p className="text-sm text-gray-500 mt-0.5">Revisa los valores confirmados</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6 p-4 bg-red-50 rounded-xl border border-red-100">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-gray-700">Valor definido arriba:</span>
+                <span className="font-semibold text-gray-900">{formatCOP(valorConsignadoConfirmado)}</span>
+              </div>
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-gray-700">Suma de soportes abajo:</span>
+                <span className="font-semibold text-red-700">{formatCOP(sumaValoresSoportes)}</span>
+              </div>
+              <div className="h-px bg-red-200 my-1"></div>
+              <div className="flex justify-between items-center">
+                <span className="font-medium text-red-800">Diferencia:</span>
+                <span className="font-bold text-red-700 text-lg">
+                  {formatCOP(Math.abs(valorConsignadoConfirmado - sumaValoresSoportes))}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-sm text-gray-600 mb-6">
+              La suma de los valores consignados en cada soporte individual debe coincidir <strong className="text-gray-900">exactamente</strong> con el valor que definiste al principio como consignación completa o parcial.
+            </p>
+
+            <div className="flex justify-end">
+              <button
+                onClick={() => setShowConsignacionErrorModal(false)}
+                className="px-6 py-2.5 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition-colors shadow-sm"
+              >
+                Entendido, corregir valores
               </button>
             </div>
           </div>
