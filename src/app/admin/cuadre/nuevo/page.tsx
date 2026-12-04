@@ -316,7 +316,9 @@ function CuadreWizardContent() {
           const pendienteBaseActual =
             consignaHoyExistente && (Number(existingCuadre.valor_consignado || 0) > 0)
               ? pendienteArrastre
-              : Number((shouldApplyPendienteArrastre ? pendienteArrastre : existingCuadre.consignacion_pendiente) || 0);
+              : shouldApplyPendienteArrastre
+                ? pendienteArrastre
+                : pendienteArrastre;
           hydrateConsignacionConfirmationState(normalized, pendienteBaseActual);
           if (shouldApplyPendienteArrastre) {
             await supabase
@@ -1647,7 +1649,7 @@ function CuadreWizardContent() {
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">Pendiente al Iniciar</p>
-                  <p className="text-xl font-bold">{formatCOP(localCuadre?.consignacion_pendiente || 0)}</p>
+                  <p className="text-xl font-bold">{formatCOP(pendienteArrastreActual)}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">TAR Final</p>

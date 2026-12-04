@@ -67,7 +67,7 @@ export const calcCuadreMetrics = (input: {
         ? consignacionPendiente
         : hayFotoConsignacion
           ? valorConsignado + consignacionPendiente
-          : totalEfectivoEsperado + consignacionPendiente;
+          : consignacionPendiente;
 
   const pendienteInicial =
     context === 'draft' ? consignacionPendiente : Math.max(0, totalGeneralAConsignar - totalEfectivoEsperado);
